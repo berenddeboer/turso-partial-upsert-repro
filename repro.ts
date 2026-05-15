@@ -77,7 +77,6 @@ const runTurso = async () => {
   try {
     const db = await connect(dbPath)
     try {
-      await db.exec("PRAGMA journal_mode = mvcc")
       await db.exec(statements[0])
       await db.exec(statements[1])
       await db.exec(statements[2])
