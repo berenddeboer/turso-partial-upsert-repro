@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { createClient } from "@libsql/client"
 import { connect } from "@tursodatabase/database"
 
 const statements = [
@@ -40,6 +41,35 @@ const runSqlite3 = () => {
   console.log(output)
 }
 
+const runLibsql = async () => {
+  const directory = mkdtempSync(join(tmpdir(), "libsql-partial-upsert-"))
+  const dbPath = join(directory, "repro.db")
+
+  try {
+    const db = createClient({ url: `file:${dbPath}` })
+    try {
+      await db.execute(statements[0])
+      await db.execute(statements[1])
+      await db.execute(statements[2])
+      await db.execute(statements[3])
+
+      const result = await db.execute(statements[4])
+      const row = result.rows[0]
+      const output = `${row?.["a"]}|${row?.["b"]}|${row?.["deleted"]}`
+      if (output !== "a|b|0") {
+        throw new Error(`libsql returned unexpected output: ${output}`)
+      }
+
+      console.log("libsql: ok")
+      console.log(output)
+    } finally {
+      db.close()
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true })
+  }
+}
+
 const runTurso = async () => {
   const directory = mkdtempSync(join(tmpdir(), "turso-partial-upsert-"))
   const dbPath = join(directory, "repro.db")
@@ -69,4 +99,5 @@ const runTurso = async () => {
 }
 
 runSqlite3()
+await runLibsql()
 await runTurso()
